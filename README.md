@@ -12,6 +12,10 @@ address is fixed in the code, and the two-factor sign-in is written and tested a
 Austin's portal only. Other WaterSmart utilities may do two-factor differently, so use
 the upstream integration for those.
 
+_Unofficial: this project is not affiliated with, endorsed by, or sponsored by the City of
+Austin or Austin Water. The Austin Water name and logo belong to the City of Austin and
+are used here only to identify the service this integration connects to._
+
 _Note: Austin posts usage with a delay, often 4 to 20 hours. The data in Home
 Assistant is only as fresh as the portal's._
 
