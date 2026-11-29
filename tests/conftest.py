@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock, PropertyMock, patch
 
 from homeassistant.core import HomeAssistant
+from yarl import URL
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
@@ -96,9 +97,11 @@ class MockAiohttpResponse:
         text: str = "",  # noqa: ARG002
         json: dict[str, Any] | None = None,
         status: int = 200,  # noqa: ARG002
+        url: str = "https://austintx.watersmart.com/index.php/home/index",
     ):
         if json is None:
             json = {}
+        self.url = URL(url)
         self.text = AsyncMock(return_value="", spec="aiohttp.ClientResponse.text")
 
     async def json(self):

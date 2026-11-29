@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-import contextlib
 import datetime as dt
 import functools
 import re
@@ -13,7 +12,14 @@ import aiohttp
 from bs4 import BeautifulSoup, PageElement
 from yarl import URL
 
-# Account number format will vary between municipality, so
+from .const import AUTH_SESSION_COOKIE, PORTAL_HOST
+
+PORTAL_URL = f"https://{PORTAL_HOST}"
+LOGIN_URL = f"{PORTAL_URL}/index.php/welcome/login?forceEmail=1"
+VERIFY_PATH = "/index.php/welcome/verify"
+VERIFY_URL = f"{PORTAL_URL}{VERIFY_PATH}"
+
+# Account number format is whatever the portal shows, so
 # match on a string of non-whitespace characters.
 ACCOUNT_NUMBER_RE = re.compile(r"^\S+$")
 
@@ -62,7 +68,12 @@ class ScrapeError(Exception):
 
 
 class Requires2FAError(Exception):
-    """Error to indicate 2FA code is required."""
+    """Error to indicate 2FA code is required.
+
+    Austin has already emailed a code by the time this is raised. The client does
+    not log in again after it, because each login at the verify page emails
+    another code.
+    """
 
 
 class UsageHistoryPayload(TypedDict):
@@ -91,23 +102,38 @@ class WaterSmartClient:
 
     def __init__(
         self,
-        hostname: str,
         username: str,
         password: str,
         session: aiohttp.ClientSession = None,
-        cookies: dict[str, str] | None = None,
+        auth_session: str | None = None,
     ) -> None:
-        """Initialize."""
-        self._hostname = hostname
+        """Initialize.
+
+        ``auth_session`` is the cookie the portal sets once a 2FA code has been
+        accepted. Sending it with a login lets the login skip 2FA.
+        """
         self._username = username
         self._password = password
         self._session = session or aiohttp.ClientSession()
         self._account_number: str | None = None
         self._authenticated_at: dt.datetime | None = None
 
-        if cookies:
-            domain_url = URL(f"https://{self._hostname}.watersmart.com")
-            self._session.cookie_jar.update_cookies(cookies, response_url=domain_url)
+        if auth_session:
+            self._session.cookie_jar.update_cookies(
+                {AUTH_SESSION_COOKIE: auth_session}, response_url=URL(PORTAL_URL)
+            )
+
+    @property
+    def auth_session(self) -> str | None:
+        """The portal's long-lived login cookie, if there is one.
+
+        Home Assistant's shared session holds cookies for many sites, so only the
+        Austin portal's own cookie is ever read.
+        """
+        for cookie in self._session.cookie_jar:
+            if cookie.key == AUTH_SESSION_COOKIE and cookie["domain"] == PORTAL_HOST:
+                return cookie.value
+        return None
 
     @_authenticated
     async def async_get_account_number(self) -> str | None:
@@ -128,9 +154,8 @@ class WaterSmartClient:
         """
 
         session = self._session
-        hostname = self._hostname
         response = await session.get(
-            f"https://{hostname}.watersmart.com/index.php/rest/v1/Chart/RealTimeChart",
+            f"{PORTAL_URL}/index.php/rest/v1/Chart/RealTimeChart",
             headers=_DEFAULT_HEADERS,
         )
         response_json: UsageHistoryPayload = await response.json()
@@ -146,16 +171,8 @@ class WaterSmartClient:
 
     async def _authenticate(self) -> None:
         session = self._session
-        hostname = self._hostname
-
-        with contextlib.suppress(aiohttp.ClientError):
-            await session.get(
-                f"https://{hostname}.watersmart.com/index.php/logout/login",
-                headers=_DEFAULT_HEADERS,
-            )
-
         login_response = await session.post(
-            f"https://{hostname}.watersmart.com/index.php/logout/login?forceEmail=1",
+            LOGIN_URL,
             data={
                 "token": "",
                 "email": self._username,
@@ -163,14 +180,11 @@ class WaterSmartClient:
             },
             headers=_DEFAULT_HEADERS,
         )
+        if _is_verify_page(login_response):
+            raise Requires2FAError
+
         login_response_text = await login_response.text()
         soup = BeautifulSoup(login_response_text, "html.parser")
-
-        if (
-            "verification code" in login_response_text.lower()
-            or "two-factor" in login_response_text.lower()
-        ):
-            raise Requires2FAError
 
         login_refresh_token_node = soup.find("input", {"name": "loginRefreshToken"})
         login_refresh_token = (
@@ -181,7 +195,7 @@ class WaterSmartClient:
 
         if login_refresh_token:
             login_response = await session.post(
-                f"https://{hostname}.watersmart.com/index.php/logout/login?forceEmail=1",
+                LOGIN_URL,
                 data={
                     "token": "",
                     "loginRefreshToken": login_refresh_token,
@@ -190,6 +204,9 @@ class WaterSmartClient:
                 },
                 headers=_DEFAULT_HEADERS,
             )
+            if _is_verify_page(login_response):
+                raise Requires2FAError
+
             login_response_text = await login_response.text()
             soup = BeautifulSoup(login_response_text, "html.parser")
 
@@ -217,39 +234,35 @@ class WaterSmartClient:
 
         self._account_number = account_number
 
-    async def async_verify_2fa(self, code: str) -> dict[str, str]:
-        """Submit 2FA code and extract cookies.
+    async def async_verify_2fa(self, code: str) -> None:
+        """Submit the emailed 2FA code.
 
-        Returns:
-            The extracted session cookies.
+        On success the portal sets ``auth_session``; read it from
+        :attr:`auth_session`.
 
         Raises:
-            AuthenticationError: If the 2FA code is rejected.
+            AuthenticationError: If the portal does not accept the code.
         """
-        session = self._session
-        hostname = self._hostname
-
-        verify_response = await session.post(
-            f"https://{hostname}.watersmart.com/index.php/welcome/verify",
+        verify_response = await self._session.post(
+            VERIFY_URL,
             data={"verificationCode": code},
             headers=_DEFAULT_HEADERS,
         )
 
-        text = await verify_response.text()
-
-        soup = BeautifulSoup(text, "html.parser")
+        soup = BeautifulSoup(await verify_response.text(), "html.parser")
         errors = [err.text.strip() for err in soup.select(".error-message")]
         errors = [err for err in errors if err]
 
         if errors:
             raise AuthenticationError(errors)
 
-        # Extract cookies from the session jar to save in Home Assistant
-        cookies = {}
-        for cookie in session.cookie_jar:
-            cookies[cookie.key] = cookie.value
+        if _is_verify_page(verify_response):
+            raise AuthenticationError(["The verification code was not accepted"])
 
-        return cookies
+
+def _is_verify_page(response: aiohttp.ClientResponse) -> bool:
+    """Tell whether the portal landed a request on its 2FA verify page."""
+    return response.url.path == VERIFY_PATH
 
 
 def _assert_node(node: PageElement, message: str) -> PageElement:

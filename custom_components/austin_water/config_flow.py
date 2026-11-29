@@ -1,4 +1,4 @@
-"""Config flow for WaterSmart integration."""
+"""Config flow for the Austin Water integration."""
 
 from asyncio import timeout
 import logging
@@ -7,27 +7,26 @@ from typing import Any
 from aiohttp import ClientError
 from aiohttp.client_exceptions import ClientConnectorError
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import voluptuous as vol
 
 from .client import AuthenticationError, Requires2FAError, WaterSmartClient
-from .const import DOMAIN
+from .const import CONF_AUTH_SESSION, DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
 
 STEP_USER_DATA_SCHEMA = vol.Schema(
     {
-        vol.Required(CONF_HOST): str,
         vol.Required(CONF_USERNAME): str,
         vol.Required(CONF_PASSWORD): str,
     }
 )
+STEP_2FA_DATA_SCHEMA = vol.Schema({vol.Required("code"): str})
 
 
 class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
-    """Handle a config flow for WaterSmart."""
+    """Handle a config flow for Austin Water."""
 
     VERSION = 1
 
@@ -35,7 +34,6 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         """Initialize the config flow."""
         self.login_data: dict[str, Any] | None = None
         self.api_client: WaterSmartClient | None = None
-        self.account_number: str | None = None
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
@@ -48,21 +46,16 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         errors: dict[str, str] = {}
 
         if user_input is not None:
-            self.login_data = user_input
-            session = async_get_clientsession(self.hass)
-
+            self.login_data = dict(user_input)
             self.api_client = WaterSmartClient(
-                user_input[CONF_HOST],
                 user_input[CONF_USERNAME],
                 user_input[CONF_PASSWORD],
-                session=session,
+                session=async_get_clientsession(self.hass),
             )
 
             try:
                 async with timeout(30):
-                    self.account_number = (
-                        await self.api_client.async_get_account_number()
-                    )
+                    account_number = await self.api_client.async_get_account_number()
             except Requires2FAError:
                 return await self.async_step_2fa()
             except (ClientConnectorError, TimeoutError, ClientError):
@@ -73,27 +66,20 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
                 _LOGGER.exception("Unexpected exception")
                 errors["base"] = "unknown"
             else:
-                if self.account_number:
-                    return self.async_create_entry(
-                        title=f"{user_input[CONF_HOST]} ({user_input[CONF_USERNAME]})",
-                        data=user_input,
-                    )
+                if account_number:
+                    return await self._async_create_entry()
                 errors["base"] = "invalid_auth"
 
         return self.async_show_form(
             step_id="user",
             data_schema=STEP_USER_DATA_SCHEMA,
             errors=errors,
-            description_placeholders={
-                "example_host": "bendoregon",
-                "example_url": "https://bendoregon.watersmart.com/",
-            },
         )
 
     async def async_step_2fa(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Handle the 2FA step.
+        """Ask for the code Austin emailed, then finish setup.
 
         Returns:
             The config flow result.
@@ -106,37 +92,38 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
         if user_input is not None:
             try:
                 async with timeout(30):
-                    # Submit the code and retrieve the authenticated cookies
-                    cookies = await self.api_client.async_verify_2fa(user_input["code"])
-                    self.login_data["cookies"] = cookies
-
-                    # Verify we can now scrape the account number successfully
-                    self.account_number = (
-                        await self.api_client.async_get_account_number()
-                    )
-
-                    if self.account_number:
-                        return self.async_create_entry(
-                            title=f"{self.login_data[CONF_HOST]} ({self.login_data[CONF_USERNAME]})",
-                            data=self.login_data,
-                        )
-                    errors["base"] = "invalid_auth"
+                    await self.api_client.async_verify_2fa(user_input["code"])
+                    account_number = await self.api_client.async_get_account_number()
             except AuthenticationError:
-                errors["base"] = "invalid_auth"
+                errors["base"] = "invalid_code"
             except Exception:
                 _LOGGER.exception("Unexpected exception during 2FA")
                 errors["base"] = "unknown"
+            else:
+                auth_session = self.api_client.auth_session
+                if not account_number:
+                    errors["base"] = "invalid_auth"
+                elif not auth_session:
+                    # Without it every later login would email another code.
+                    _LOGGER.error("Austin Water accepted the code but sent no session")
+                    errors["base"] = "unknown"
+                else:
+                    self.login_data[CONF_AUTH_SESSION] = auth_session
+                    return await self._async_create_entry()
 
         return self.async_show_form(
             step_id="2fa",
-            data_schema=vol.Schema({vol.Required("code"): str}),
+            data_schema=STEP_2FA_DATA_SCHEMA,
             errors=errors,
         )
 
+    async def _async_create_entry(self) -> ConfigFlowResult:
+        assert self.login_data is not None
+        username = self.login_data[CONF_USERNAME]
 
-class CannotConnect(HomeAssistantError):
-    """Error to indicate we cannot connect."""
+        await self.async_set_unique_id(username.lower())
+        self._abort_if_unique_id_configured()
 
-
-class InvalidAuth(HomeAssistantError):
-    """Error to indicate there is invalid auth."""
+        return self.async_create_entry(
+            title=f"Austin Water ({username})", data=self.login_data
+        )

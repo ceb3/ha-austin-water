@@ -1,9 +1,10 @@
 """Test client."""
 
-from unittest.mock import ANY, AsyncMock, MagicMock, call
+from unittest.mock import ANY, AsyncMock, call
 
 from homeassistant.core import HomeAssistant
 import pytest
+from yarl import URL
 
 from custom_components.austin_water.client import (
     AuthenticationError,
@@ -13,21 +14,49 @@ from custom_components.austin_water.client import (
     WaterSmartClient,
 )
 
+PORTAL = "https://austintx.watersmart.com"
+VERIFY_URL = f"{PORTAL}/index.php/welcome/verify"
+LOGIN_URL = f"{PORTAL}/index.php/welcome/login?forceEmail=1"
 
-async def test_init_with_cookies(hass: HomeAssistant):
-    """Test client initialization with cookies binds to correct domain."""
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-        cookies={"auth_session": "test_cookie"},
+
+def make_client(**kwargs) -> WaterSmartClient:
+    return WaterSmartClient(
+        username=kwargs.pop("username", "test@home-assistant.io"),
+        password=kwargs.pop("password", "Passw0rd"),  # noqa: S106
+        **kwargs,
     )
+
+
+async def test_init_with_auth_session(hass: HomeAssistant):
+    """The saved auth_session cookie is bound to the Austin portal's domain."""
+    client = make_client(auth_session="test_cookie")
 
     cookies = list(client._session.cookie_jar)
     assert len(cookies) == 1
     assert cookies[0].key == "auth_session"
     assert cookies[0].value == "test_cookie"
-    assert cookies[0]["domain"] == "test.watersmart.com"
+    assert cookies[0]["domain"] == "austintx.watersmart.com"
+    assert client.auth_session == "test_cookie"
+
+    await client._session.close()
+
+
+async def test_auth_session_is_none_without_cookie(hass: HomeAssistant):
+    client = make_client()
+
+    assert client.auth_session is None
+
+    await client._session.close()
+
+
+async def test_auth_session_ignores_cookies_for_other_sites(hass: HomeAssistant):
+    """Home Assistant's shared session holds other sites' cookies; never use them."""
+    client = make_client()
+    client._session.cookie_jar.update_cookies(
+        {"auth_session": "someone-elses"}, response_url=URL("https://example.com/")
+    )
+
+    assert client.auth_session is None
 
     await client._session.close()
 
@@ -36,29 +65,15 @@ async def test_login_success(hass: HomeAssistant, mock_aiohttp_session, fixture_
     mock_aiohttp_session.post.return_value.text.return_value = (
         fixture_loader.login_success_html
     )
-    mock_aiohttp_session.get.return_value.status = 200
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     await client.async_get_account_number()
-
-    mock_aiohttp_session.get.assert_has_calls(
-        [
-            call(
-                "https://test.watersmart.com/index.php/logout/login",
-                headers=ANY,
-            ),
-        ]
-    )
 
     mock_aiohttp_session.post.assert_has_calls(
         [
             call(
-                "https://test.watersmart.com/index.php/logout/login?forceEmail=1",
+                LOGIN_URL,
                 data={
                     "token": "",
                     "email": "test@home-assistant.io",
@@ -68,6 +83,7 @@ async def test_login_success(hass: HomeAssistant, mock_aiohttp_session, fixture_
             ),
         ]
     )
+    mock_aiohttp_session.get.assert_not_called()
 
 
 async def test_login_sends_browser_headers(
@@ -78,11 +94,7 @@ async def test_login_sends_browser_headers(
         fixture_loader.login_success_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     await client.async_get_account_number()
 
@@ -104,7 +116,7 @@ async def test_hourly_data_sends_browser_headers(
         fixture_loader.realtime_api_response_json
     )
 
-    client = WaterSmartClient(hostname="test", username="", password="")
+    client = make_client()
     await client.async_get_hourly_data()
 
     _, kwargs = mock_aiohttp_session.get.call_args_list[-1]
@@ -115,16 +127,14 @@ async def test_login_success_with_refreshtoken(
     hass: HomeAssistant, mock_aiohttp_session, fixture_loader
 ):
     resp1 = AsyncMock()
+    resp1.url = URL(f"{PORTAL}/index.php/welcome/login")
     resp1.text.return_value = fixture_loader.login_refreshtoken_html
     resp2 = AsyncMock()
+    resp2.url = URL(f"{PORTAL}/index.php/home/index")
     resp2.text.return_value = fixture_loader.login_success_html
     mock_aiohttp_session.post.side_effect = [resp1, resp2]
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     await client.async_get_account_number()
 
@@ -133,7 +143,7 @@ async def test_login_success_with_refreshtoken(
     mock_aiohttp_session.post.assert_has_calls(
         [
             call(
-                "https://test.watersmart.com/index.php/logout/login?forceEmail=1",
+                LOGIN_URL,
                 data={
                     "token": "",
                     "email": "test@home-assistant.io",
@@ -141,12 +151,8 @@ async def test_login_success_with_refreshtoken(
                 },
                 headers=ANY,
             ),
-        ]
-    )
-    mock_aiohttp_session.post.assert_has_calls(
-        [
             call(
-                "https://test.watersmart.com/index.php/logout/login?forceEmail=1",
+                LOGIN_URL,
                 data={
                     "token": "",
                     "loginRefreshToken": "12.34 56.78",
@@ -166,11 +172,7 @@ async def test_login_is_preserved(
         fixture_loader.login_success_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     await client.async_get_account_number()
     await client.async_get_account_number()
@@ -183,76 +185,106 @@ async def test_login_failure(hass: HomeAssistant, mock_aiohttp_session, fixture_
         fixture_loader.login_error_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     with pytest.raises(AuthenticationError):
         await client.async_get_account_number()
 
 
-async def test_login_requires_2fa(hass: HomeAssistant, mock_aiohttp_session):
-    """Test login process properly detects and raises Requires2FAError."""
+async def test_login_requires_2fa_when_portal_redirects_to_verify(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    """Austin sends the email code and lands the login on /welcome/verify."""
+    mock_aiohttp_session.post.return_value.url = URL(VERIFY_URL)
     mock_aiohttp_session.post.return_value.text.return_value = (
-        "<html>verification code</html>"
+        fixture_loader.login_2fa_required_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     with pytest.raises(Requires2FAError):
         await client.async_get_account_number()
 
 
-async def test_async_verify_2fa_success(hass: HomeAssistant, mock_aiohttp_session):
-    """Test submitting 2FA successfully and extracting cookies."""
-    mock_aiohttp_session.post.return_value.text.return_value = "<html>success</html>"
-
-    # Mock cookies in the jar
-    mock_cookie = MagicMock()
-    mock_cookie.key = "auth_session"
-    mock_cookie.value = "my_saved_cookie"
-    mock_aiohttp_session.cookie_jar = [mock_cookie]
-
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-        session=mock_aiohttp_session,
+async def test_login_page_mentioning_verification_code_is_not_2fa(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    """Only the redirect to /welcome/verify means 2FA, not words on the page."""
+    mock_aiohttp_session.post.return_value.text.return_value = (
+        fixture_loader.login_success_html.replace(
+            "</body>", "<p>verification code two-factor</p></body>"
+        )
     )
 
-    cookies = await client.async_verify_2fa("123456")
+    client = make_client()
+
+    assert await client.async_get_account_number() == "1234567-8900"
+
+
+async def test_requires_2fa_is_not_retried_with_a_second_login(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    """Each login at the verify page emails a new code, so never post it twice."""
+    mock_aiohttp_session.post.return_value.url = URL(VERIFY_URL)
+    mock_aiohttp_session.post.return_value.text.return_value = (
+        fixture_loader.login_2fa_required_html
+    )
+
+    client = make_client()
+
+    with pytest.raises(Requires2FAError):
+        await client.async_get_account_number()
+
+    assert mock_aiohttp_session.post.call_count == 1
+
+
+async def test_async_verify_2fa_posts_the_code(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    mock_aiohttp_session.post.return_value.text.return_value = (
+        fixture_loader.login_success_html
+    )
+
+    client = make_client()
+
+    await client.async_verify_2fa("123456")
 
     mock_aiohttp_session.post.assert_called_once_with(
-        "https://test.watersmart.com/index.php/welcome/verify",
+        VERIFY_URL,
         data={"verificationCode": "123456"},
         headers=ANY,
     )
-    assert cookies == {"auth_session": "my_saved_cookie"}
 
 
-async def test_async_verify_2fa_failure(hass: HomeAssistant, mock_aiohttp_session):
-    """Test submitting 2FA fails with error message."""
+async def test_async_verify_2fa_rejects_an_expired_code(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    mock_aiohttp_session.post.return_value.url = URL(VERIFY_URL)
     mock_aiohttp_session.post.return_value.text.return_value = (
-        '<html><div class="error-message">Invalid Code</div></html>'
+        fixture_loader.verify_code_expired_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-        session=mock_aiohttp_session,
-    )
+    client = make_client()
 
     with pytest.raises(AuthenticationError) as exc:
-        await client.async_verify_2fa("wrong_code")
+        await client.async_verify_2fa("000000")
 
-    assert "Invalid Code" in exc.value._errors
+    assert "Your code has expired. A new code has been sent." in exc.value._errors
+
+
+async def test_async_verify_2fa_rejects_when_still_on_the_verify_page(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    """Still on /welcome/verify without a message still means the code failed."""
+    mock_aiohttp_session.post.return_value.url = URL(VERIFY_URL)
+    mock_aiohttp_session.post.return_value.text.return_value = (
+        fixture_loader.login_2fa_required_html
+    )
+
+    client = make_client()
+
+    with pytest.raises(AuthenticationError):
+        await client.async_verify_2fa("000000")
 
 
 async def test_structure_change_failure(
@@ -262,11 +294,7 @@ async def test_structure_change_failure(
         fixture_loader.login_structure_change_failure_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     with pytest.raises(ScrapeError):
         await client.async_get_account_number()
@@ -279,11 +307,7 @@ async def test_async_get_account_number(
         fixture_loader.login_success_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
     account_number = await client.async_get_account_number()
 
     assert account_number == "1234567-8900"
@@ -296,11 +320,7 @@ async def test_account_number_unmatchable(
         fixture_loader.account_number_unmatchable_html
     )
 
-    client = WaterSmartClient(
-        hostname="test",
-        username="test@home-assistant.io",
-        password="Passw0rd",  # noqa: S106
-    )
+    client = make_client()
 
     with pytest.raises(InvalidAccountNumberError):
         await client.async_get_account_number()
@@ -318,19 +338,12 @@ async def test_async_get_async_get_hourly_data(
         fixture_loader.realtime_api_response_json
     )
 
-    client = WaterSmartClient(hostname="", username="", password="")
+    client = make_client()
     hourly = await client.async_get_hourly_data()
 
-    # Verify both pre-flight login GET and realtime data GET happened
-    assert mock_aiohttp_session.get.call_count == 2
-
-    mock_aiohttp_session.get.assert_has_calls(
-        [
-            call(
-                "https://.watersmart.com/index.php/rest/v1/Chart/RealTimeChart",
-                headers=ANY,
-            ),
-        ]
+    mock_aiohttp_session.get.assert_called_once_with(
+        f"{PORTAL}/index.php/rest/v1/Chart/RealTimeChart",
+        headers=ANY,
     )
 
     assert mock_aiohttp_session.post.call_count == 1  # for login

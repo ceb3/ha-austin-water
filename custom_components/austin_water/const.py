@@ -7,6 +7,9 @@ from typing import Final
 ATTRIBUTION: Final = "Data scraped from WaterSmart"
 DOMAIN: Final = "austin_water"
 MANUFACTURER: Final = "WaterSmart by VertexOne"
+PORTAL_HOST: Final = "austintx.watersmart.com"
+AUTH_SESSION_COOKIE: Final = "auth_session"
+CONF_AUTH_SESSION: Final = "auth_session"
 DEFAULT_SCAN_INTERVAL = timedelta(hours=1)
 
 
