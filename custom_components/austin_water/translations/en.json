@@ -1,22 +1,44 @@
 {
     "config": {
         "abort": {
-            "already_configured": "Device is already configured"
+            "already_configured": "This Austin Water account is already set up.",
+            "reauth_successful": "Signed in again. Austin Water data will update on the next refresh."
         },
         "error": {
-            "cannot_connect": "Failed to connect",
-            "invalid_auth": "Invalid authentication",
-            "unknown": "Unexpected error"
+            "cannot_connect": "Could not reach the Austin Water portal.",
+            "invalid_auth": "Austin Water did not accept that email and password.",
+            "invalid_code": "That code was not accepted. If it expired, Austin has emailed a new one.",
+            "unknown": "Unexpected error. Check the Home Assistant log."
         },
         "step": {
             "user": {
+                "title": "Austin Water",
+                "description": "Sign in with the email and password you use for MyATXWater. If your account uses two-factor sign-in, Austin will email you a code on the next screen.",
                 "data": {
-                    "host": "Host",
-                    "password": "Password",
-                    "username": "Username"
-                },
-                "description": "Enter your host and credentials. The host is the subdomain for accessing Watersmart, i.e. `{example_host}` for {example_url}.",
-                "title": "Subdomain & Authentication"
+                    "username": "Email",
+                    "password": "Password"
+                }
+            },
+            "2fa": {
+                "title": "Enter the code from your email",
+                "description": "Austin Water emailed you a verification code. Enter it here. It is only needed this once; Home Assistant keeps the sign-in until Austin ends it, usually after several months.",
+                "data": {
+                    "code": "Verification code"
+                }
+            },
+            "reauth_confirm": {
+                "title": "Sign in to Austin Water again",
+                "description": "The saved sign-in for {username} has expired. Submitting this form makes Austin email you a new verification code. Leave the password blank to keep the current one.",
+                "data": {
+                    "password": "Password"
+                }
+            },
+            "reauth_2fa": {
+                "title": "Enter the code from your email",
+                "description": "Austin Water emailed you a new verification code. Enter it here.",
+                "data": {
+                    "code": "Verification code"
+                }
             }
         }
     },
@@ -43,7 +65,7 @@
     },
     "services": {
         "get_hourly_history": {
-            "description": "Request hourly water usage from WaterSmart.",
+            "description": "Request hourly water usage from Austin Water.",
             "fields": {
                 "cached": {
                     "description": "Accept data from the integration cache instead of re-fetching.",

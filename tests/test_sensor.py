@@ -33,7 +33,7 @@ def test_most_recent_day_sensor(
 ):
     """Test sensor."""
     recent_day_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_full_day"
+        "sensor.austin_water_gallons_for_most_recent_full_day"
     )
 
     assert snapshot == recent_day_sensor_state
@@ -51,7 +51,7 @@ def test_most_recent_hour_sensor(
 ):
     """Test sensor."""
     recent_hour_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_hour"
+        "sensor.austin_water_gallons_for_most_recent_hour"
     )
 
     assert snapshot == recent_hour_sensor_state
@@ -71,7 +71,7 @@ def test_most_recent_hour_sensor_with_none_in_data(
 ):
     """Test sensor."""
     recent_day_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_full_day"
+        "sensor.austin_water_gallons_for_most_recent_full_day"
     )
 
     assert snapshot == recent_day_sensor_state
@@ -84,13 +84,13 @@ def test_sensors_for_zero_gallons(
 ):
     """Test sensor."""
     recent_day_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_full_day"
+        "sensor.austin_water_gallons_for_most_recent_full_day"
     )
 
     assert snapshot == recent_day_sensor_state
 
     recent_hour_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_hour"
+        "sensor.austin_water_gallons_for_most_recent_hour"
     )
 
     assert snapshot == recent_hour_sensor_state
@@ -118,13 +118,13 @@ async def test_sensor_update(hass: HomeAssistant, mock_watersmart_client):
 def test_sensor_update_failure(hass: HomeAssistant, mock_watersmart_client):
     """Test sensor."""
     recent_day_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_full_day"
+        "sensor.austin_water_gallons_for_most_recent_full_day"
     )
 
     assert recent_day_sensor_state is None
 
     recent_hour_sensor_state = hass.states.get(
-        "sensor.watersmart_test_gallons_for_most_recent_hour"
+        "sensor.austin_water_gallons_for_most_recent_hour"
     )
 
     assert recent_hour_sensor_state is None

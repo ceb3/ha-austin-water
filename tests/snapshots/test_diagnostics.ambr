@@ -62,7 +62,7 @@
     }),
     'entry': dict({
       'data': dict({
-        'host': 'test',
+        'auth_session': '**REDACTED**',
         'password': '**REDACTED**',
         'username': '**REDACTED**',
       }),
@@ -79,7 +79,7 @@
       'subentries': list([
       ]),
       'title': 'Mock Title',
-      'unique_id': None,
+      'unique_id': 'test@home-assistant.io',
       'version': 1,
     }),
   })

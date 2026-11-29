@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+import custom_components.austin_water.config_flow
 from custom_components.austin_water.client import AuthenticationError, Requires2FAError
 from custom_components.austin_water.const import DOMAIN
 
@@ -224,3 +225,135 @@ async def test_same_account_cannot_be_added_twice(
 
     assert result["type"] == "abort"
     assert result["reason"] == "already_configured"
+
+
+@pytest.fixture
+def existing_entry(hass: HomeAssistant) -> MockConfigEntry:
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="test@home-assistant.io",
+        data={**CREDENTIALS, "auth_session": "stale_cookie"},
+    )
+    entry.add_to_hass(hass)
+    return entry
+
+
+async def start_reauth(hass: HomeAssistant, entry):
+    await setup.async_setup_component(hass, "persistent_notification", {})
+    return await entry.start_reauth_flow(hass)
+
+
+async def test_reauth_emails_a_code_then_saves_the_new_session(
+    hass: HomeAssistant, mock_watersmart_client, existing_entry
+):
+    mock_watersmart_client.async_get_account_number.side_effect = [
+        Requires2FAError(),
+        "123456",
+    ]
+    mock_watersmart_client.auth_session = "fresh_cookie"
+    client_class = custom_components.austin_water.config_flow.WaterSmartClient
+
+    result = await start_reauth(hass, existing_entry)
+
+    # Nothing is sent until the user asks for it.
+    assert result["type"] == "form"
+    assert result["step_id"] == "reauth_confirm"
+    mock_watersmart_client.async_get_account_number.assert_not_awaited()
+
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    # The login must not carry the stale session, or it would not ask for a code.
+    assert client_class.call_args.args[:2] == ("test@home-assistant.io", "Passw0rd")
+    assert not client_class.call_args.kwargs.get("auth_session")
+    assert result["type"] == "form"
+    assert result["step_id"] == "reauth_2fa"
+
+    with patch("custom_components.austin_water.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"code": "123456"}
+        )
+        await hass.async_block_till_done()
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "reauth_successful"
+    assert existing_entry.data == {**CREDENTIALS, "auth_session": "fresh_cookie"}
+
+
+async def test_reauth_can_change_the_password(
+    hass: HomeAssistant, mock_watersmart_client, existing_entry
+):
+    mock_watersmart_client.async_get_account_number.side_effect = [
+        Requires2FAError(),
+        "123456",
+    ]
+    mock_watersmart_client.auth_session = "fresh_cookie"
+    client_class = custom_components.austin_water.config_flow.WaterSmartClient
+
+    result = await start_reauth(hass, existing_entry)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"password": "N3wPassw0rd"}
+    )
+    assert client_class.call_args.args[:2] == ("test@home-assistant.io", "N3wPassw0rd")
+
+    with patch("custom_components.austin_water.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"], {"code": "123456"}
+        )
+        await hass.async_block_till_done()
+
+    assert existing_entry.data["password"] == "N3wPassw0rd"  # noqa: S105
+    assert existing_entry.data["auth_session"] == "fresh_cookie"
+
+
+async def test_reauth_wrong_code_asks_again(
+    hass: HomeAssistant, mock_watersmart_client, existing_entry
+):
+    mock_watersmart_client.async_get_account_number.side_effect = Requires2FAError()
+    mock_watersmart_client.async_verify_2fa.side_effect = AuthenticationError(
+        ["Your code has expired. A new code has been sent."]
+    )
+
+    result = await start_reauth(hass, existing_entry)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"code": "000000"}
+    )
+
+    assert result["type"] == "form"
+    assert result["step_id"] == "reauth_2fa"
+    assert result["errors"] == {"base": "invalid_code"}
+    assert existing_entry.data["auth_session"] == "stale_cookie"
+
+
+async def test_reauth_wrong_password_asks_again(
+    hass: HomeAssistant, mock_watersmart_client, existing_entry
+):
+    mock_watersmart_client.async_get_account_number.side_effect = AuthenticationError(
+        ["invalid credentials"]
+    )
+
+    result = await start_reauth(hass, existing_entry)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {"password": "wrong"}
+    )
+
+    assert result["type"] == "form"
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert existing_entry.data["password"] == "Passw0rd"  # noqa: S105
+
+
+async def test_reauth_when_the_portal_no_longer_wants_a_code(
+    hass: HomeAssistant, mock_watersmart_client, existing_entry
+):
+    mock_watersmart_client.async_get_account_number.return_value = "123456"
+    mock_watersmart_client.auth_session = "fresh_cookie"
+
+    result = await start_reauth(hass, existing_entry)
+    with patch("custom_components.austin_water.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        await hass.async_block_till_done()
+
+    assert result["type"] == "abort"
+    assert result["reason"] == "reauth_successful"
+    assert existing_entry.data["auth_session"] == "fresh_cookie"

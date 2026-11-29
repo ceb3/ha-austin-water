@@ -102,7 +102,7 @@ def statistic_id_for(entry_id: str) -> str:
     return f"{DOMAIN}:{entry_id.lower()}"
 
 
-def metadata_for(entry_id: str, hostname: str) -> StatisticMetaData:
+def metadata_for(entry_id: str) -> StatisticMetaData:
     """Build the external-statistics metadata for this config entry.
 
     Water usage is an accumulated-quantity statistic: each hour's value is the
@@ -118,7 +118,7 @@ def metadata_for(entry_id: str, hostname: str) -> StatisticMetaData:
     metadata: dict[str, Any] = {
         "mean_type": StatisticMeanType.NONE,
         "has_sum": True,
-        "name": f"Water consumption ({hostname})",
+        "name": "Austin Water consumption",
         "source": DOMAIN,
         "statistic_id": statistic_id_for(entry_id),
         "unit_of_measurement": UnitOfVolume.GALLONS,

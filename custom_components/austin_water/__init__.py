@@ -1,13 +1,13 @@
 """The WaterSmart integration."""
 
-from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, Platform
+from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .client import WaterSmartClient
-from .const import DOMAIN
+from .const import CONF_AUTH_SESSION, DOMAIN
 from .coordinator import WaterSmartUpdateCoordinator
 from .services import async_setup_services
 from .statistics import clear as clear_statistics
@@ -39,22 +39,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: WaterSmartConfigEntry) -
         If the setup was successful.
     """
 
-    hostname: str = entry.data[CONF_HOST]
     username: str = entry.data[CONF_USERNAME]
     password: str = entry.data[CONF_PASSWORD]
-    cookies: dict | None = entry.data.get("cookies")
+    auth_session: str | None = entry.data.get(CONF_AUTH_SESSION)
 
     session = async_get_clientsession(hass)
     watersmart = WaterSmartClient(
-        hostname, username, password, session=session, cookies=cookies
+        username, password, session=session, auth_session=auth_session
     )
 
     coordinator = WaterSmartUpdateCoordinator(
         hass,
         watersmart,
-        hostname,
         username,
-        entry_id=entry.entry_id,
+        config_entry=entry,
     )
 
     await coordinator.async_config_entry_first_refresh()

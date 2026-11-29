@@ -202,10 +202,11 @@ def mock_config_entry() -> MockConfigEntry:
     """Return the default mocked config entry."""
     return MockConfigEntry(
         domain=DOMAIN,
+        unique_id="test@home-assistant.io",
         data={
-            "host": "test",
             "username": "test@home-assistant.io",
             "password": "Passw0rd",
+            "auth_session": "saved_cookie",
         },
     )
 

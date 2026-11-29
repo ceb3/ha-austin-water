@@ -45,10 +45,10 @@ def test_statistic_id_for_lowercases_ulid_entry_id():
 
 
 def test_metadata_for_has_expected_shape():
-    meta = metadata_for("abc123", "bendoregon")
+    meta = metadata_for("abc123")
     assert meta["statistic_id"] == "austin_water:abc123"
     assert meta["source"] == "austin_water"
-    assert meta["name"] == "Water consumption (bendoregon)"
+    assert meta["name"] == "Austin Water consumption"
     assert meta["unit_of_measurement"] == UnitOfVolume.GALLONS
     assert meta["has_sum"] is True
     assert meta["mean_type"] is StatisticMeanType.NONE
@@ -56,14 +56,14 @@ def test_metadata_for_has_expected_shape():
 
 def test_metadata_for_sets_unit_class_where_the_recorder_accepts_it():
     with patch(f"{_STATISTICS}._SUPPORTS_UNIT_CLASS", new=True):
-        meta = metadata_for("abc123", "bendoregon")
+        meta = metadata_for("abc123")
     assert meta["unit_class"] == "volume"
 
 
 def test_metadata_for_omits_unit_class_where_the_recorder_lacks_it():
     # Before HA 2025.11.0, `StatisticsMeta(**metadata)` raises TypeError on it.
     with patch(f"{_STATISTICS}._SUPPORTS_UNIT_CLASS", new=False):
-        meta = metadata_for("abc123", "bendoregon")
+        meta = metadata_for("abc123")
     assert "unit_class" not in meta
 
 
@@ -73,7 +73,7 @@ def test_metadata_for_is_accepted_by_the_recorder_schema():
     # splats it into the ORM model, where an unsupported key is a TypeError.
     # Left unpatched so the version probe is checked against the installed
     # recorder, whichever version that is.
-    row = StatisticsMeta.from_meta(metadata_for("abc123", "bendoregon"))
+    row = StatisticsMeta.from_meta(metadata_for("abc123"))
     assert row.statistic_id == "austin_water:abc123"
 
 
@@ -290,7 +290,7 @@ async def test_clear_calls_recorder_with_statistic_id(  # noqa: RUF029
 ):
     entry = MockConfigEntry(
         domain=DOMAIN,
-        data={"host": "test", "username": "u@example.com", "password": "x"},
+        data={"username": "u@example.com", "password": "x"},
         entry_id="entry-id-123",
     )
     mock_recorder = MagicMock()

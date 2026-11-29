@@ -79,9 +79,7 @@ class WaterSmartSensor(CoordinatorEntity[WaterSmartUpdateCoordinator], SensorEnt
 
         self.entity_description = description
         self._sensor_data = self._get_sensor_data(coordinator.data, description.key)
-        self._attr_unique_id = (
-            f"{coordinator.hostname}-{coordinator.username}-{description.key}".lower()
-        )
+        self._attr_unique_id = f"{coordinator.username}-{description.key}".lower()
         self._attr_device_info = coordinator.device_info
 
     @property

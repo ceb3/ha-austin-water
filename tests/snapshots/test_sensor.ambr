@@ -4,7 +4,7 @@
     'attributes': ReadOnlyDict({
       'attribution': 'Data scraped from WaterSmart',
       'device_class': 'water',
-      'friendly_name': 'WaterSmart (test) Gallons for most recent full day',
+      'friendly_name': 'Austin Water Gallons for most recent full day',
       'related': list([
         dict({
           'gallons': 1.0,
@@ -106,7 +106,7 @@
       'unit_of_measurement': <UnitOfVolume.LITERS: 'L'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.watersmart_test_gallons_for_most_recent_full_day',
+    'entity_id': 'sensor.austin_water_gallons_for_most_recent_full_day',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -118,7 +118,7 @@
     'attributes': ReadOnlyDict({
       'attribution': 'Data scraped from WaterSmart',
       'device_class': 'water',
-      'friendly_name': 'WaterSmart (test) Gallons for most recent hour',
+      'friendly_name': 'Austin Water Gallons for most recent hour',
       'related': list([
         dict({
           'gallons': 7.48,
@@ -141,7 +141,7 @@
       'unit_of_measurement': <UnitOfVolume.LITERS: 'L'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.watersmart_test_gallons_for_most_recent_hour',
+    'entity_id': 'sensor.austin_water_gallons_for_most_recent_hour',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -153,7 +153,7 @@
     'attributes': ReadOnlyDict({
       'attribution': 'Data scraped from WaterSmart',
       'device_class': 'water',
-      'friendly_name': 'WaterSmart (test) Gallons for most recent full day',
+      'friendly_name': 'Austin Water Gallons for most recent full day',
       'related': list([
         dict({
           'gallons': 1.0,
@@ -255,7 +255,7 @@
       'unit_of_measurement': <UnitOfVolume.LITERS: 'L'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.watersmart_test_gallons_for_most_recent_full_day',
+    'entity_id': 'sensor.austin_water_gallons_for_most_recent_full_day',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -267,13 +267,13 @@
     'attributes': ReadOnlyDict({
       'attribution': 'Data scraped from WaterSmart',
       'device_class': 'water',
-      'friendly_name': 'WaterSmart (test) Gallons for most recent full day',
+      'friendly_name': 'Austin Water Gallons for most recent full day',
       'related': list([
       ]),
       'unit_of_measurement': <UnitOfVolume.LITERS: 'L'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.watersmart_test_gallons_for_most_recent_full_day',
+    'entity_id': 'sensor.austin_water_gallons_for_most_recent_full_day',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,
@@ -285,7 +285,7 @@
     'attributes': ReadOnlyDict({
       'attribution': 'Data scraped from WaterSmart',
       'device_class': 'water',
-      'friendly_name': 'WaterSmart (test) Gallons for most recent hour',
+      'friendly_name': 'Austin Water Gallons for most recent hour',
       'related': list([
         dict({
           'gallons': 7.48,
@@ -308,7 +308,7 @@
       'unit_of_measurement': <UnitOfVolume.LITERS: 'L'>,
     }),
     'context': <ANY>,
-    'entity_id': 'sensor.watersmart_test_gallons_for_most_recent_hour',
+    'entity_id': 'sensor.austin_water_gallons_for_most_recent_hour',
     'last_changed': <ANY>,
     'last_reported': <ANY>,
     'last_updated': <ANY>,

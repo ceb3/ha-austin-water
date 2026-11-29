@@ -7,11 +7,14 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 
+from .const import CONF_AUTH_SESSION
 from .coordinator import WaterSmartUpdateCoordinator
 
 TO_REDACT = {
     CONF_USERNAME,
     CONF_PASSWORD,
+    # Logs in without a 2FA code, and diagnostics are often posted in public issues.
+    CONF_AUTH_SESSION,
 }
 
 

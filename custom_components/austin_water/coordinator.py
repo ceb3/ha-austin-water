@@ -15,13 +15,20 @@ from homeassistant.components.recorder.statistics import (
     get_last_statistics,
     statistics_during_period,
 )
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 from homeassistant.util.dt import as_local, get_default_time_zone, start_of_local_day
 
 from . import statistics as stats
-from .client import AuthenticationError, UsageRecord, WaterSmartClient
+from .client import (
+    AuthenticationError,
+    Requires2FAError,
+    UsageRecord,
+    WaterSmartClient,
+)
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, MANUFACTURER, SensorKey
 from .types import SensorData
 
@@ -57,25 +64,24 @@ class WaterSmartUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         self,
         hass: HomeAssistant,
         watersmart: WaterSmartClient,
-        hostname: str,
         username: str,
         *,
-        entry_id: str,
+        config_entry: ConfigEntry,
     ) -> None:
         """Initialize."""
 
         super().__init__(
             hass,
             _LOGGER,
-            name=f"WaterSmart {hostname}",
+            name=f"Austin Water {username}",
+            config_entry=config_entry,
             update_interval=DEFAULT_SCAN_INTERVAL,
         )
 
         self.watersmart = watersmart
-        self.hostname = hostname
         self.username = username
-        self.entry_id = entry_id
-        self.device_info = _get_device_info(hostname, username)
+        self.entry_id = config_entry.entry_id
+        self.device_info = _get_device_info(username)
         self.data: CoordinatorData = {}
         self.data_converters = (
             _sensor_data_for_most_recent_hour,
@@ -96,6 +102,10 @@ class WaterSmartUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
                 result: CoordinatorData = {
                     "hourly": await self.watersmart.async_get_hourly_data(),
                 }
+        except Requires2FAError as error:
+            # The portal has just emailed a code. Asking again would email another,
+            # so hand over to the user: a ConfigEntryAuthFailed stops the polling.
+            raise ConfigEntryAuthFailed(error) from error
         except EXCEPTIONS as error:
             raise UpdateFailed(error) from error
 
@@ -212,7 +222,7 @@ class WaterSmartUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
         Raises:
             _RecorderQueryFailed: If the recorder write failed.
         """
-        metadata = stats.metadata_for(self.entry_id, self.hostname)
+        metadata = stats.metadata_for(self.entry_id)
         try:
             async_add_external_statistics(self.hass, metadata, rows)
         except Exception as error:
@@ -220,7 +230,7 @@ class WaterSmartUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             raise _RecorderQueryFailed from error
 
 
-def _get_device_info(hostname: str, username: str) -> DeviceInfo:
+def _get_device_info(username: str) -> DeviceInfo:
     """Get device info.
 
     Returns:
@@ -228,9 +238,9 @@ def _get_device_info(hostname: str, username: str) -> DeviceInfo:
     """
     return DeviceInfo(
         entry_type=DeviceEntryType.SERVICE,
-        identifiers={(DOMAIN, f"{hostname}-{username}")},
+        identifiers={(DOMAIN, username.lower())},
         manufacturer=MANUFACTURER,
-        name=f"WaterSmart ({hostname})",
+        name="Austin Water",
     )
 
 
