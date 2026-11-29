@@ -2,7 +2,7 @@
   "domain": "austin_water",
   "name": "Austin Water",
   "codeowners": [
-    "@wbyoung"
+    "@ceb3"
   ],
   "config_flow": true,
   "dependencies": [

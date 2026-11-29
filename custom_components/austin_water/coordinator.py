@@ -23,12 +23,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 from homeassistant.util.dt import as_local, get_default_time_zone, start_of_local_day
 
 from . import statistics as stats
-from .client import (
-    AuthenticationError,
-    Requires2FAError,
-    UsageRecord,
-    WaterSmartClient,
-)
+from .client import AuthenticationError, Requires2FAError, UsageRecord, WaterSmartClient
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN, MANUFACTURER, SensorKey
 from .types import SensorData
 
@@ -95,6 +90,7 @@ class WaterSmartUpdateCoordinator(DataUpdateCoordinator[CoordinatorData]):
             The updated data.
 
         Raises:
+            ConfigEntryAuthFailed: If Austin wants a new 2FA code.
             UpdateFailed: If there is an error that could typically occur.
         """
         try:

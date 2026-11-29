@@ -12,9 +12,7 @@ TRANSLATIONS = json.loads(
 )["config"]
 
 
-@pytest.mark.parametrize(
-    "step", ["user", "2fa", "reauth_confirm", "reauth_2fa"]
-)
+@pytest.mark.parametrize("step", ["user", "2fa", "reauth_confirm", "reauth_2fa"])
 def test_step_has_title_description_and_labels(step):
     text = TRANSLATIONS["step"][step]
     assert text["title"]

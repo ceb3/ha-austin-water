@@ -11,13 +11,13 @@ body:
         [feature request][fr] template.
 
 
-        [fr]: /wbyoung/watersmart/issues/new?template=feature_request.yml
+        [fr]: /ceb3/ha-austin-water/issues/new?template=feature_request.yml
   - type: checkboxes
     attributes:
       label: Requirements
       options:
         - label: >
-            I have updated WaterSmart to the latest available version.
+            I have updated Austin Water to the latest available version.
           required: true
         - label: >
             I did a search to see if there is a similar issue or if a pull
@@ -42,18 +42,18 @@ body:
     validations:
       required: true
     attributes:
-      label: What version of WaterSmart has the issue?
+      label: What version of Austin Water has the issue?
       placeholder: v
       # yamllint disable rule:line-length
       description: >
-        Can be found in: [Settings ⇒ Integrations ⇒ WaterSmart](https://my.home-assistant.io/redirect/integration/?domain=watersmart).
+        Can be found in: [Settings ⇒ Integrations ⇒ Austin Water](https://my.home-assistant.io/redirect/integration/?domain=watersmart).
 
 
-        [![Open your Home Assistant instance and show the WaterSmart integration.](https://my.home-assistant.io/badges/integration.svg)](https://my.home-assistant.io/redirect/integration/?domain=watersmart)
+        [![Open your Home Assistant instance and show the Austin Water integration.](https://my.home-assistant.io/badges/integration.svg)](https://my.home-assistant.io/redirect/integration/?domain=watersmart)
       # yamllint enable rule:line-length
   - type: input
     attributes:
-      label: What was the last working version of WaterSmart?
+      label: What was the last working version of Austin Water?
       placeholder: v
       description: >
         If known, otherwise leave blank.
@@ -67,7 +67,7 @@ body:
       # yamllint disable rule:line-length
       placeholder: "drag-and-drop the diagnostics data file here (do not copy-and-paste the content)"
       description: >-
-        WaterSmart provides the ability to [download diagnostic data](https://www.home-assistant.io/docs/configuration/troubleshooting/#debug-logs-and-diagnostics).
+        Austin Water provides the ability to [download diagnostic data](https://www.home-assistant.io/docs/configuration/troubleshooting/#debug-logs-and-diagnostics).
 
         **It would really help if you could download the diagnostics data for
         the vehicle you are having issues with, and <ins>drag-and-drop that file

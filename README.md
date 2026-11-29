@@ -1,138 +1,119 @@
-# WaterSmart for Home Assistant
+# Austin Water for Home Assistant
 
-[![HACS](https://img.shields.io/badge/default-grey?logo=homeassistantcommunitystore&logoColor=white)][hacs-repo]
-[![HACS installs](https://img.shields.io/github/downloads/wbyoung/watersmart/latest/total?label=installs&color=blue)][hacs-repo]
-[![Version](https://img.shields.io/github/v/release/wbyoung/watersmart)][releases]
-![Downloads](https://img.shields.io/github/downloads/wbyoung/watersmart/total)
-![Build](https://img.shields.io/github/actions/workflow/status/wbyoung/watersmart/pytest.yml
-)
+[![Build](https://img.shields.io/github/actions/workflow/status/ceb3/ha-austin-water/pytest.yml)](https://github.com/ceb3/ha-austin-water/actions)
 
-This integration pulls data from water utilities that use [WaterSmart by VertexOne][vertexone].
-It scrapes data from the web interface and provides a few [sensors](#sensors) with that data.
+Water usage from the City of Austin's **MyATXWater** portal
+(`austintx.watersmart.com`, built on [WaterSmart by VertexOne][vertexone]) in Home
+Assistant: two sensors, an hourly history for the Energy dashboard, and sign-in that
+copes with the portal's email two-factor code.
 
-_Note: data will not be updated frequenly because the water utilities do not always update
-this data continuously._
+This is a fork of [wbyoung/watersmart][upstream], narrowed to Austin. The portal
+address is fixed in the code, and the two-factor sign-in is written and tested against
+Austin's portal only. Other WaterSmart utilities may do two-factor differently, so use
+the upstream integration for those.
+
+_Note: Austin posts usage with a delay, often 4 to 20 hours. The data in Home
+Assistant is only as fresh as the portal's._
 
 ## Installation
 
 ### HACS
 
-Installation through [HACS][hacs] is the preferred installation method.
+1. In HACS choose **Custom repositories** and add
+   `https://github.com/ceb3/ha-austin-water` with the type **Integration**.
+2. Download **Austin Water** and restart Home Assistant.
 
-[![Open the WaterSmart integration in HACS][hacs-badge]][hacs-open]
+### Manual
 
-1. Click the button above or go to HACS &rarr; Integrations &rarr; search for
-   "WaterSmart" &rarr; select it.
-1. Press _DOWNLOAD_.
-1. Select the version (it will auto select the latest) &rarr; press _DOWNLOAD_.
-1. Restart Home Assistant then continue to [the setup section](#setup).
-
-### Manual Download
-
-1. Go to the [release page][releases] and download the `watersmart.zip` attached
-   to the latest release.
-1. Unpack the zip file and move `custom_components/austin_water` to the following
-   directory of your Home Assistant configuration: `/config/custom_components/`.
-1. Restart Home Assistant then continue to [the setup section](#setup).
+Copy `custom_components/austin_water` from this repository into your Home Assistant
+`custom_components` folder and restart.
 
 ## Setup
 
-Open your Home Assistant instance and start setting up by following these steps:
+[![Add the integration][config-flow-badge]][config-flow-start]
 
-1. Navigate to "Settings" &rarr; "Devices & Services"
-1. Click "+ Add Integration"
-1. Search for and select &rarr; "WaterSmart"
+Or go to **Settings, Devices & services, Add integration, Austin Water**.
 
-Or you can use the My Home Assistant Button below.
+1. Enter the email and password you use for MyATXWater.
+2. If your account has two-factor sign-in, Austin emails you a verification code.
+   Enter it on the next screen.
 
-[![Add Integration](https://my.home-assistant.io/badges/config_flow_start.svg)][config-flow-start]
+The code is needed once. Austin then issues a long-lived sign-in (about six months)
+that Home Assistant keeps and sends with every later login, so the hourly refresh
+does not ask for a code or email you. When that sign-in expires Home Assistant shows
+a **Repair**: choose it, submit the form (this is what makes Austin email a new code),
+and enter the code. Nothing is emailed until you submit that form, and polling stops
+while the repair is waiting, so a forgotten repair never sends a stream of emails.
 
-Follow the instructions to configure the integration.
-
-### Configuration Settings
-
-* _Host_: The subdomain used to access your water utility information. For instance
-  `bendoregon`  for `https://bendoregon.watersmart.com/`.
-* _Username_: Your email address used to log in.
-* _Password_: Your password used to log in.
+If you changed your password, type the new one in that same form.
 
 ## Sensors
 
-### `sensor.watersmart_<host>_most_recent_full_day_usage`
+### `sensor.austin_water_most_recent_full_day_usage`
 
-Gallons of water used on the most recent full day of data available.
+Gallons used on the most recent full day of data available.
 
-#### Attributes
+Attributes: `related`, a list of `start` and `gallons` objects covering that day.
 
-* `related`: List of related objects with `start` and `gallons` covering the day of data.
+### `sensor.austin_water_most_recent_hour_usage`
 
+Gallons used in the most recent hour of data available.
 
-### `sensor.watersmart_<host>_most_recent_hour_usage`
-
-Gallons of water used on the most recent hour of data available.
-
-#### Attributes
-
-* `start`: The start of the hour of water usage
-* `related`: List of related objects with `start` and `gallons` starting from the most recent
-  hour.
+Attributes: `start`, the start of the hour, and `related`, a list of `start` and
+`gallons` objects starting from that hour.
 
 ## Energy dashboard
 
-The integration imports the hourly water-usage series into Home Assistant's
-long-term statistics, making it available to the [Energy dashboard's water
-consumption section][energy-water].
+The integration imports the hourly series into Home Assistant's long-term statistics,
+so it can be the water source in the [Energy dashboard][energy-water]. Choose the
+statistic named **Austin Water consumption**.
 
-Home Assistant stores a consumption series as a running total: every hourly row
-holds both that hour's usage and the cumulative total of all the hours before
-it. WaterSmart reports each hour on its own, so the integration accumulates the
-hourly values into that running total before recording them.
-
-On first run it imports the entire history WaterSmart exposes for the account,
-accumulating from zero. Later refreshes do not recompute the whole total.
-Instead they find the most recent hour already recorded that is old enough to
-have settled — roughly two days back, since WaterSmart keeps revising more
-recent hours — and resume accumulating from that hour's running total,
-re-importing every hour after it. Revisions WaterSmart has made inside that
-window are picked up; older rows are left untouched.
-
-The statistic appears in the Energy dashboard's water-source picker labeled
-`Water consumption (<host>)`. Its `statistic_id` is derived from the config
-entry's internal id (`watersmart:<entry_id>`) rather than from the host or
-username, so re-authenticating or editing either one keeps writing to the same
-series instead of stranding it and starting a new one.
+On first run it imports the entire history the portal exposes, which for Austin goes
+back to December 2022. Later refreshes resume from an hour old enough to have
+settled (about two days back, since the portal keeps revising recent hours) and
+re-import everything after it. Its `statistic_id` comes from the config entry's
+internal id (`austin_water:<entry_id>`), so changing your password or signing in
+again keeps writing to the same series.
 
 ### Known limitations
 
-- Historical corrections that WaterSmart emits more than roughly two days after
-  the fact are not picked up automatically. If this matters for a particular
-  account, removing and re-adding the config entry triggers a fresh full
-  backfill.
+- Corrections the portal makes more than about two days after the fact are not
+  picked up. Removing and re-adding the integration triggers a fresh full import.
+- The portal's API is undocumented and may change without notice.
 
 ## Services
 
-### `watersmart.get_hourly_history`
+### `austin_water.get_hourly_history`
 
-Fetches hourly water usage. The `config_entry` value be found using the _Services_ tab in the _Developer Tools_, selecting the desired entity and then switching to YAML.
-
-#### Service Data Attributes
+Fetches hourly water usage. Find the `config_entry` value in **Developer tools,
+Actions**, by choosing the action and switching to YAML.
 
 * `config_entry`: **required** Config entry to use. Example: `1b4a46c6cba0677bbfb5a8c53e8618b0`.
 * `cached`: Accept data from the integration cache instead of re-fetching. Defaults to `false`.
-* `start`: Start time to history. Example: `2024-06-19T19:30:00-07:00`.
-* `end`: End time to history. Example: `2024-06-19T21:30:00-07:00`.
+* `start`: Start time. Example: `2024-06-19T19:30:00-07:00`.
+* `end`: End time. Example: `2024-06-19T21:30:00-07:00`.
 
+## Privacy
+
+Your email and password are stored in Home Assistant's config entry, as with any
+integration that signs in for you. The long-lived `auth_session` sign-in is stored
+there too. Diagnostics downloads redact the email, the password and `auth_session`.
 
 ## Credits
 
+This integration is based on [wbyoung/watersmart][upstream] (Apache License 2.0),
+including the statistics import. The two-factor sign-in started from
+[PR 40][upstream-pr] by ColonelCobra14. The portal sign-in flow with the long-lived
+`auth_session` cookie was first described in the Home Assistant community thread
+[WaterSmart utility portal via MQTT][community-thread] by jmwick.
+
 Icon designed by [bsd studio][bsd-attribution].
 
-[bsd-attribution]: https://thenounproject.com/creator/nesterenko.ruslan
-[config-flow-start]: https://my.home-assistant.io/redirect/config_flow_start/?domain=watersmart
+[vertexone]: https://www.vertexone.com/products/watersmart
+[upstream]: https://github.com/wbyoung/watersmart
+[upstream-pr]: https://github.com/wbyoung/watersmart/pull/40
+[community-thread]: https://community.home-assistant.io/t/watersmart-utility-portal-home-assistant-via-mqtt-austin-water-others/1005474
 [energy-water]: https://www.home-assistant.io/docs/energy/water/
-[hacs]: https://hacs.xyz/
-[hacs-repo]: https://github.com/hacs/integration
-[hacs-badge]: https://my.home-assistant.io/badges/hacs_repository.svg
-[hacs-open]: https://my.home-assistant.io/redirect/hacs_repository/?owner=wbyoung&repository=watersmart&category=integration
-[releases]: https://github.com/wbyoung/watersmart/releases
-[vertexone]: https://www.vertexone.net/
+[config-flow-start]: https://my.home-assistant.io/redirect/config_flow_start/?domain=austin_water
+[config-flow-badge]: https://my.home-assistant.io/badges/config_flow_start.svg
+[bsd-attribution]: https://thenounproject.com/creator/nesterenko.ruslan

@@ -6,6 +6,7 @@ from unittest.mock import ANY, MagicMock, patch
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant_custom_component.common import (
@@ -117,3 +118,28 @@ async def test_2fa_demand_while_running_starts_reauth_and_stops_polling(
         mock_watersmart_client.async_get_hourly_data.await_count
         == calls_after_setup + 1
     )
+
+
+async def test_each_account_gets_its_own_session(
+    hass: HomeAssistant, mock_watersmart_client
+):
+    """A shared cookie jar would let one account's login overwrite another's."""
+    entries = [
+        MockConfigEntry(
+            domain=DOMAIN,
+            unique_id=name,
+            data={"username": name, "password": "Passw0rd"},
+        )
+        for name in ("one@home-assistant.io", "two@home-assistant.io")
+    ]
+    for entry in entries:
+        entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(entries[0].entry_id)
+    await hass.async_block_till_done()
+
+    client_class = custom_components.austin_water.WaterSmartClient
+    sessions = [call.kwargs["session"] for call in client_class.call_args_list]
+
+    assert len(sessions) == 2
+    assert sessions[0] is not sessions[1]
+    assert all(s is not async_get_clientsession(hass) for s in sessions)

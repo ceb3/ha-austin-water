@@ -4,11 +4,12 @@ from unittest.mock import patch
 
 from homeassistant import config_entries, setup
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-import custom_components.austin_water.config_flow
 from custom_components.austin_water.client import AuthenticationError, Requires2FAError
+import custom_components.austin_water.config_flow
 from custom_components.austin_water.const import DOMAIN
 
 CREDENTIALS = {"username": "test@home-assistant.io", "password": "Passw0rd"}
@@ -19,6 +20,21 @@ async def start_flow(hass: HomeAssistant):
     return await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
+
+
+async def test_flow_logs_in_with_its_own_session(
+    hass: HomeAssistant, mock_watersmart_client
+):
+    """The entry keeps the portal login, so the flow must not use the shared jar."""
+    mock_watersmart_client.async_get_account_number.return_value = "123456"
+    mock_watersmart_client.auth_session = None
+    client_class = custom_components.austin_water.config_flow.WaterSmartClient
+
+    result = await start_flow(hass)
+    with patch("custom_components.austin_water.async_setup_entry", return_value=True):
+        await hass.config_entries.flow.async_configure(result["flow_id"], CREDENTIALS)
+
+    assert client_class.call_args.kwargs["session"] is not async_get_clientsession(hass)
 
 
 async def test_form_has_no_host_field(hass: HomeAssistant):
@@ -357,3 +373,47 @@ async def test_reauth_when_the_portal_no_longer_wants_a_code(
     assert result["type"] == "abort"
     assert result["reason"] == "reauth_successful"
     assert existing_entry.data["auth_session"] == "fresh_cookie"
+
+
+@pytest.mark.parametrize(
+    ("side_effect", "return_value", "expected_errors"),
+    [
+        (None, None, {"base": "invalid_auth"}),
+        (TimeoutError("timeout"), None, {"base": "cannot_connect"}),
+        (Exception("unknown error"), None, {"base": "unknown"}),
+    ],
+    ids=["no_account_number", "client_timeout", "unknown_error"],
+)
+async def test_reauth_login_errors(
+    hass: HomeAssistant,
+    mock_watersmart_client,
+    existing_entry,
+    side_effect,
+    return_value,
+    expected_errors,
+):
+    mock_watersmart_client.async_get_account_number.return_value = return_value
+    mock_watersmart_client.async_get_account_number.side_effect = side_effect
+
+    result = await start_reauth(hass, existing_entry)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+
+    assert result["type"] == "form"
+    assert result["step_id"] == "reauth_confirm"
+    assert result["errors"] == expected_errors
+
+
+async def test_reauth_without_any_session_keeps_none_saved(
+    hass: HomeAssistant, mock_watersmart_client, existing_entry
+):
+    """If the portal no longer wants 2FA there may be no auth_session to keep."""
+    mock_watersmart_client.async_get_account_number.return_value = "123456"
+    mock_watersmart_client.auth_session = None
+
+    result = await start_reauth(hass, existing_entry)
+    with patch("custom_components.austin_water.async_setup_entry", return_value=True):
+        result = await hass.config_entries.flow.async_configure(result["flow_id"], {})
+        await hass.async_block_till_done()
+
+    assert result["reason"] == "reauth_successful"
+    assert existing_entry.data == CREDENTIALS

@@ -7,9 +7,9 @@ from typing import Any
 from unittest.mock import AsyncMock, PropertyMock, patch
 
 from homeassistant.core import HomeAssistant
-from yarl import URL
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from yarl import URL
 
 from custom_components.austin_water.client import AuthenticationError
 from custom_components.austin_water.const import DOMAIN

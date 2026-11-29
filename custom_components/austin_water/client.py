@@ -261,7 +261,11 @@ class WaterSmartClient:
 
 
 def _is_verify_page(response: aiohttp.ClientResponse) -> bool:
-    """Tell whether the portal landed a request on its 2FA verify page."""
+    """Tell whether the portal landed a request on its 2FA verify page.
+
+    Returns:
+        True when the response is the verify page.
+    """
     return response.url.path == VERIFY_PATH
 
 

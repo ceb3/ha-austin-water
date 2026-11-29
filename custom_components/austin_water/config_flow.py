@@ -9,7 +9,7 @@ from aiohttp import ClientError
 from aiohttp.client_exceptions import ClientConnectorError
 from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 import voluptuous as vol
 
 from .client import AuthenticationError, Requires2FAError, WaterSmartClient
@@ -52,7 +52,7 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
             self.api_client = WaterSmartClient(
                 user_input[CONF_USERNAME],
                 user_input[CONF_PASSWORD],
-                session=async_get_clientsession(self.hass),
+                session=async_create_clientsession(self.hass),
             )
 
             try:
@@ -135,7 +135,7 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
             self.api_client = WaterSmartClient(
                 self.login_data[CONF_USERNAME],
                 self.login_data[CONF_PASSWORD],
-                session=async_get_clientsession(self.hass),
+                session=async_create_clientsession(self.hass),
             )
 
             try:
@@ -216,9 +216,8 @@ class WaterSmartConfigFlow(ConfigFlow, domain=DOMAIN):  # type: ignore[call-arg]
 
     def _async_finish_reauth(self) -> ConfigFlowResult:
         assert self.login_data is not None
-        auth_session = (
-            self.api_client.auth_session if self.api_client is not None else None
-        )
+        assert self.api_client is not None
+        auth_session = self.api_client.auth_session
         data = {k: v for k, v in self.login_data.items() if k != CONF_AUTH_SESSION}
         if auth_session:
             data[CONF_AUTH_SESSION] = auth_session

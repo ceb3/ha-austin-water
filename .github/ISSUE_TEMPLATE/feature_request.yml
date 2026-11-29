@@ -10,13 +10,13 @@ body:
         If you have a bug to report, please use the [bug report][br] template.
 
 
-        [br]: /wbyoung/watersmart/issues/new?template=bug_report.yml
+        [br]: /ceb3/ha-austin-water/issues/new?template=bug_report.yml
   - type: checkboxes
     attributes:
       label: Requirements
       options:
         - label: >
-            I have updated WaterSmart to the latest available version.
+            I have updated Austin Water to the latest available version.
           required: true
         - label: >
             I did a search to see if there is a similar issue or if a pull

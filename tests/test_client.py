@@ -19,10 +19,10 @@ VERIFY_URL = f"{PORTAL}/index.php/welcome/verify"
 LOGIN_URL = f"{PORTAL}/index.php/welcome/login?forceEmail=1"
 
 
-def make_client(**kwargs) -> WaterSmartClient:
+def make_client(**kwargs: str | None) -> WaterSmartClient:
     return WaterSmartClient(
         username=kwargs.pop("username", "test@home-assistant.io"),
-        password=kwargs.pop("password", "Passw0rd"),  # noqa: S106
+        password=kwargs.pop("password", "Passw0rd"),
         **kwargs,
     )
 
@@ -363,3 +363,21 @@ async def test_async_get_async_get_hourly_data(
         },
         {"read_datetime": 1718834400, "gallons": 0, "flags": None, "leak_gallons": 0},
     ]
+
+
+async def test_2fa_demanded_after_the_refresh_token_step(
+    hass: HomeAssistant, mock_aiohttp_session, fixture_loader
+):
+    """The code can also be asked for on the second login post."""
+    resp1 = AsyncMock()
+    resp1.url = URL(f"{PORTAL}/index.php/welcome/login")
+    resp1.text.return_value = fixture_loader.login_refreshtoken_html
+    resp2 = AsyncMock()
+    resp2.url = URL(VERIFY_URL)
+    resp2.text.return_value = fixture_loader.login_2fa_required_html
+    mock_aiohttp_session.post.side_effect = [resp1, resp2]
+
+    client = make_client()
+
+    with pytest.raises(Requires2FAError):
+        await client.async_get_account_number()

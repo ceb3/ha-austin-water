@@ -3,7 +3,7 @@
 from homeassistant.const import CONF_PASSWORD, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import config_validation as cv
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.aiohttp_client import async_create_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .client import WaterSmartClient
@@ -43,7 +43,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: WaterSmartConfigEntry) -
     password: str = entry.data[CONF_PASSWORD]
     auth_session: str | None = entry.data.get(CONF_AUTH_SESSION)
 
-    session = async_get_clientsession(hass)
+    session = async_create_clientsession(hass)
     watersmart = WaterSmartClient(
         username, password, session=session, auth_session=auth_session
     )
