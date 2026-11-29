@@ -5,7 +5,7 @@ from unittest.mock import ANY, AsyncMock, MagicMock, call
 from homeassistant.core import HomeAssistant
 import pytest
 
-from custom_components.watersmart.client import (
+from custom_components.austin_water.client import (
     AuthenticationError,
     InvalidAccountNumberError,
     Requires2FAError,

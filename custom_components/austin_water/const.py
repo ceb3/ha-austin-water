@@ -5,7 +5,7 @@ from enum import StrEnum, auto
 from typing import Final
 
 ATTRIBUTION: Final = "Data scraped from WaterSmart"
-DOMAIN: Final = "watersmart"
+DOMAIN: Final = "austin_water"
 MANUFACTURER: Final = "WaterSmart by VertexOne"
 DEFAULT_SCAN_INTERVAL = timedelta(hours=1)
 

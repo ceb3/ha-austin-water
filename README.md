@@ -31,7 +31,7 @@ Installation through [HACS][hacs] is the preferred installation method.
 
 1. Go to the [release page][releases] and download the `watersmart.zip` attached
    to the latest release.
-1. Unpack the zip file and move `custom_components/watersmart` to the following
+1. Unpack the zip file and move `custom_components/austin_water` to the following
    directory of your Home Assistant configuration: `/config/custom_components/`.
 1. Restart Home Assistant then continue to [the setup section](#setup).
 

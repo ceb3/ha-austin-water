@@ -6,8 +6,8 @@ from homeassistant import config_entries, setup
 from homeassistant.core import HomeAssistant
 import pytest
 
-from custom_components.watersmart.client import AuthenticationError, Requires2FAError
-from custom_components.watersmart.const import DOMAIN
+from custom_components.austin_water.client import AuthenticationError, Requires2FAError
+from custom_components.austin_water.const import DOMAIN
 
 
 async def test_successful_flow(hass: HomeAssistant, mock_watersmart_client):
@@ -23,7 +23,7 @@ async def test_successful_flow(hass: HomeAssistant, mock_watersmart_client):
     assert result["errors"] == {}
 
     with patch(
-        "custom_components.watersmart.async_setup_entry",
+        "custom_components.austin_water.async_setup_entry",
         return_value=True,
     ) as mock_setup_entry:
         configured_result = await hass.config_entries.flow.async_configure(
@@ -75,7 +75,7 @@ async def test_successful_2fa_flow(hass: HomeAssistant, mock_watersmart_client):
     assert result["step_id"] == "2fa"
 
     with patch(
-        "custom_components.watersmart.async_setup_entry",
+        "custom_components.austin_water.async_setup_entry",
         return_value=True,
     ) as mock_setup_entry:
         result = await hass.config_entries.flow.async_configure(
@@ -166,7 +166,7 @@ async def test_error(
     assert result["errors"] == {}
 
     with patch(
-        "custom_components.watersmart.async_setup_entry",
+        "custom_components.austin_water.async_setup_entry",
         return_value=True,
     ) as mock_setup_entry:
         configured_result = await hass.config_entries.flow.async_configure(

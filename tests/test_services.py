@@ -9,8 +9,8 @@ import pytest
 from syrupy.assertion import SnapshotAssertion
 import voluptuous as vol
 
-from custom_components.watersmart.const import DOMAIN
-from custom_components.watersmart.services import (
+from custom_components.austin_water.const import DOMAIN
+from custom_components.austin_water.services import (
     ATTR_CONFIG_ENTRY,
     HOURLY_HISTORY_SERVICE_NAME,
 )

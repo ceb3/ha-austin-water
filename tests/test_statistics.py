@@ -12,9 +12,9 @@ from homeassistant.util.dt import get_default_time_zone
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.watersmart.client import UsageRecord
-from custom_components.watersmart.const import DOMAIN
-from custom_components.watersmart.statistics import (
+from custom_components.austin_water.client import UsageRecord
+from custom_components.austin_water.const import DOMAIN
+from custom_components.austin_water.statistics import (
     ANCHOR_LOOKBACK,
     COLD_START,
     REFOLD_WINDOW,
@@ -28,11 +28,11 @@ from custom_components.watersmart.statistics import (
     statistic_id_for,
 )
 
-_STATISTICS = "custom_components.watersmart.statistics"
+_STATISTICS = "custom_components.austin_water.statistics"
 
 
 def test_statistic_id_for_returns_prefixed_entry_id():
-    assert statistic_id_for("abc123") == "watersmart:abc123"
+    assert statistic_id_for("abc123") == "austin_water:abc123"
 
 
 def test_statistic_id_for_lowercases_ulid_entry_id():
@@ -40,14 +40,14 @@ def test_statistic_id_for_lowercases_ulid_entry_id():
     # slugs (lowercase). Lowercasing a Crockford-base32 ULID is lossless.
     assert (
         statistic_id_for("01KS0XG47WMNF3GZYEPDT2A76F")
-        == "watersmart:01ks0xg47wmnf3gzyepdt2a76f"
+        == "austin_water:01ks0xg47wmnf3gzyepdt2a76f"
     )
 
 
 def test_metadata_for_has_expected_shape():
     meta = metadata_for("abc123", "bendoregon")
-    assert meta["statistic_id"] == "watersmart:abc123"
-    assert meta["source"] == "watersmart"
+    assert meta["statistic_id"] == "austin_water:abc123"
+    assert meta["source"] == "austin_water"
     assert meta["name"] == "Water consumption (bendoregon)"
     assert meta["unit_of_measurement"] == UnitOfVolume.GALLONS
     assert meta["has_sum"] is True
@@ -74,7 +74,7 @@ def test_metadata_for_is_accepted_by_the_recorder_schema():
     # Left unpatched so the version probe is checked against the installed
     # recorder, whichever version that is.
     row = StatisticsMeta.from_meta(metadata_for("abc123", "bendoregon"))
-    assert row.statistic_id == "watersmart:abc123"
+    assert row.statistic_id == "austin_water:abc123"
 
 
 def _utc(year, month, day, hour):
@@ -295,13 +295,13 @@ async def test_clear_calls_recorder_with_statistic_id(  # noqa: RUF029
     )
     mock_recorder = MagicMock()
     with patch(
-        "custom_components.watersmart.statistics.get_instance",
+        "custom_components.austin_water.statistics.get_instance",
         return_value=mock_recorder,
     ):
         clear(hass, entry)
 
     mock_recorder.async_clear_statistics.assert_called_once_with(
-        ["watersmart:entry-id-123"]
+        ["austin_water:entry-id-123"]
     )
 
 
@@ -340,7 +340,7 @@ class _Recorder:
         inline.async_add_executor_job = AsyncMock(
             side_effect=lambda func, *args, **kwargs: func(*args, **kwargs)
         )
-        prefix = "custom_components.watersmart.coordinator"
+        prefix = "custom_components.austin_water.coordinator"
         self._patches = [
             patch(f"{prefix}.get_instance", return_value=inline),
             patch(f"{prefix}.async_add_external_statistics", self.add_external),
@@ -428,7 +428,7 @@ async def test_cold_start_imports_full_history(
 
     recorder.add_external.assert_called_once()
     _hass_arg, metadata, _statistics = recorder.add_external.call_args.args
-    assert metadata["source"] == "watersmart"
+    assert metadata["source"] == "austin_water"
     rows = recorder.imported_rows
     assert len(rows) == len(expected_records)
     # Monotonic non-decreasing sum starting from the first hour's gallons.

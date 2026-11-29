@@ -6,8 +6,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
 import pytest
 
-from custom_components.watersmart.const import DOMAIN
-from custom_components.watersmart.statistics import statistic_id_for
+from custom_components.austin_water.const import DOMAIN
+from custom_components.austin_water.statistics import statistic_id_for
 
 
 async def test_async_setup(hass: HomeAssistant):
@@ -22,7 +22,7 @@ async def test_remove_entry_clears_statistics(hass: HomeAssistant, init_integrat
 
     mock_recorder = MagicMock()
     with patch(
-        "custom_components.watersmart.statistics.get_instance",
+        "custom_components.austin_water.statistics.get_instance",
         return_value=mock_recorder,
     ):
         await hass.config_entries.async_remove(entry.entry_id)

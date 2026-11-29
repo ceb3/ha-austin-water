@@ -69,7 +69,7 @@
       'disabled_by': None,
       'discovery_keys': dict({
       }),
-      'domain': 'watersmart',
+      'domain': 'austin_water',
       'minor_version': 1,
       'options': dict({
       }),

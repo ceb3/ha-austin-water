@@ -4,7 +4,7 @@ get_hourly_history:
       required: true
       selector:
         config_entry:
-          integration: watersmart
+          integration: austin_water
     cached:
       required: false
       default: false

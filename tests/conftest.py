@@ -10,8 +10,8 @@ from homeassistant.core import HomeAssistant
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
-from custom_components.watersmart.client import AuthenticationError
-from custom_components.watersmart.const import DOMAIN
+from custom_components.austin_water.client import AuthenticationError
+from custom_components.austin_water.const import DOMAIN
 
 FIXTURES_DIR = Path(__file__).parent.joinpath("fixtures")
 
@@ -139,18 +139,18 @@ def mock_watersmart_client(fixture_loader) -> Generator[AsyncMock]:
 
     with (
         patch(
-            "custom_components.watersmart.client.WaterSmartClient", autospec=True
+            "custom_components.austin_water.client.WaterSmartClient", autospec=True
         ) as mock_client,
         patch(
-            "custom_components.watersmart.WaterSmartClient",
+            "custom_components.austin_water.WaterSmartClient",
             new=mock_client,
         ),
         patch(
-            "custom_components.watersmart.config_flow.WaterSmartClient",
+            "custom_components.austin_water.config_flow.WaterSmartClient",
             new=mock_client,
         ),
         patch(
-            "custom_components.watersmart.coordinator.WaterSmartClient",
+            "custom_components.austin_water.coordinator.WaterSmartClient",
             new=mock_client,
         ),
     ):

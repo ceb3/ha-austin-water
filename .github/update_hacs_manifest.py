@@ -12,7 +12,7 @@ def update_manifest():
         if value in {"--version", "-V"}:
             version = sys.argv[index + 1]
 
-    path = Path(f"{Path.cwd()}/custom_components/watersmart/manifest.json")
+    path = Path(f"{Path.cwd()}/custom_components/austin_water/manifest.json")
 
     with path.open(encoding="utf-8") as manifestfile:
         manifest = json.load(manifestfile)
