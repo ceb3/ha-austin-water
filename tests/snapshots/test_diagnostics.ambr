@@ -78,8 +78,8 @@
       'source': 'user',
       'subentries': list([
       ]),
-      'title': 'Mock Title',
-      'unique_id': 'test@home-assistant.io',
+      'title': '**REDACTED**',
+      'unique_id': '**REDACTED**',
       'version': 1,
     }),
   })

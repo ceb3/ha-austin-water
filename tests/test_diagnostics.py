@@ -39,3 +39,20 @@ async def test_diagnostics_never_contain_the_login_session(
 
     assert diagnostics["entry"]["data"]["auth_session"] == "**REDACTED**"
     assert "saved_cookie" not in str(diagnostics)
+
+
+@pytest.mark.usefixtures("init_integration")
+async def test_diagnostics_never_contain_the_account_email(
+    hass: HomeAssistant,
+    mock_config_entry: MockConfigEntry,
+    mock_watersmart_client,
+    hass_client: ClientSessionGenerator,
+) -> None:
+    """The title and unique id carry the account email; redact both."""
+    diagnostics = await get_diagnostics_for_config_entry(
+        hass, hass_client, mock_config_entry
+    )
+
+    assert diagnostics["entry"]["title"] == "**REDACTED**"
+    assert diagnostics["entry"]["unique_id"] == "**REDACTED**"
+    assert mock_config_entry.unique_id not in str(diagnostics)
