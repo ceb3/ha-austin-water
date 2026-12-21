@@ -15,6 +15,9 @@ TO_REDACT = {
     CONF_PASSWORD,
     # Logs in without a 2FA code, and diagnostics are often posted in public issues.
     CONF_AUTH_SESSION,
+    # The title is "Austin Water (<email>)" and the unique id is the lowercased email.
+    "title",
+    "unique_id",
 }
 
 

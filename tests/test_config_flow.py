@@ -4,12 +4,18 @@ from unittest.mock import patch
 
 from homeassistant import config_entries, setup
 from homeassistant.core import HomeAssistant
+from homeassistant.const import CONF_PASSWORD
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import TextSelectorType
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.austin_water.client import AuthenticationError, Requires2FAError
 import custom_components.austin_water.config_flow
+from custom_components.austin_water.config_flow import (
+    STEP_REAUTH_DATA_SCHEMA,
+    STEP_USER_DATA_SCHEMA,
+)
 from custom_components.austin_water.const import DOMAIN
 
 CREDENTIALS = {"username": "test@home-assistant.io", "password": "Passw0rd"}
@@ -417,3 +423,16 @@ async def test_reauth_without_any_session_keeps_none_saved(
 
     assert result["reason"] == "reauth_successful"
     assert existing_entry.data == CREDENTIALS
+
+
+@pytest.mark.parametrize(
+    "schema", [STEP_USER_DATA_SCHEMA, STEP_REAUTH_DATA_SCHEMA]
+)
+def test_password_field_is_masked(schema) -> None:
+    """The password must not be shown in clear text."""
+    selector = next(
+        validator
+        for key, validator in schema.schema.items()
+        if key == CONF_PASSWORD
+    )
+    assert selector.config["type"] == TextSelectorType.PASSWORD
