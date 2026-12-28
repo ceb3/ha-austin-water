@@ -23,9 +23,13 @@ Assistant is only as fresh as the portal's._
 
 ### HACS
 
-1. In HACS choose **Custom repositories** and add
-   `https://github.com/ceb3/ha-austin-water` with the type **Integration**.
-2. Download **Austin Water** and restart Home Assistant.
+1. In Home Assistant, open HACS and search for **Austin Water**.
+2. Download it and restart Home Assistant.
+
+If the search does not find it, add it as a custom repository: open the menu at the
+top right of HACS, choose **Custom repositories**, add
+`https://github.com/ceb3/ha-austin-water` with the type **Integration**, and search
+again.
 
 ### Manual
 
